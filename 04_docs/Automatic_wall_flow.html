@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Automatic Wall — Code Flow</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 32px 24px;
+  }
+
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: #f8fafc;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 0.82rem;
+    color: #64748b;
+    margin-bottom: 40px;
+    font-family: monospace;
+  }
+
+  /* ── GRID ── */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px;
+    max-width: 1300px;
+  }
+
+  /* ── SECTION CARD ── */
+  .section {
+    background: #1e2330;
+    border: 1px solid #2d3448;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .section:hover { border-color: #4a5580; }
+
+  .section-header {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid #2d3448;
+    cursor: pointer;
+    user-select: none;
+  }
+  .section-header:hover { background: #252b3b; }
+
+  .section-num {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+  .section-title {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: #f1f5f9;
+  }
+  .section-desc {
+    font-size: 0.72rem;
+    color: #64748b;
+    margin-top: 3px;
+    line-height: 1.4;
+  }
+
+  .section-body { padding: 12px 12px 14px; }
+
+  /* ── SUBSECTION ── */
+  .subsection { margin-bottom: 12px; }
+  .subsection:last-child { margin-bottom: 0; }
+
+  .sub-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #475569;
+    padding: 0 4px;
+    margin-bottom: 5px;
+  }
+
+  /* ── FUNCTION CHIP ── */
+  .fn {
+    display: block;
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.72rem;
+    padding: 5px 8px;
+    margin-bottom: 3px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+    color: #94a3b8;
+    line-height: 1.3;
+  }
+  .fn:hover {
+    background: #2a3045;
+    border-color: #3d4a6a;
+    color: #e2e8f0;
+  }
+  .fn.entry {
+    font-weight: 700;
+    font-size: 0.8rem;
+  }
+  .fn .args {
+    color: #475569;
+    font-size: 0.65rem;
+  }
+  .fn .tag {
+    display: inline-block;
+    font-size: 0.58rem;
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-left: 5px;
+    vertical-align: middle;
+    font-family: system-ui;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  /* ── SECTION COLORS ── */
+  .s1  .section-num { color: #6366f1; }
+  .s1  .fn:hover    { border-color: #6366f1; }
+  .s2  .section-num { color: #8b5cf6; }
+  .s2  .fn:hover    { border-color: #8b5cf6; }
+  .s3  .section-num { color: #06b6d4; }
+  .s3  .fn:hover    { border-color: #06b6d4; }
+  .s4  .section-num { color: #10b981; }
+  .s4  .fn:hover    { border-color: #10b981; }
+  .s5  .section-num { color: #f59e0b; }
+  .s5  .fn:hover    { border-color: #f59e0b; }
+  .s6  .section-num { color: #ef4444; }
+  .s6  .fn:hover    { border-color: #ef4444; }
+  .s7  .section-num { color: #f97316; }
+  .s7  .fn:hover    { border-color: #f97316; }
+  .s8  .section-num { color: #ec4899; }
+  .s8  .fn:hover    { border-color: #ec4899; }
+  .s9  .section-num { color: #3b82f6; }
+  .s9  .fn:hover    { border-color: #3b82f6; }
+  .s10 .section-num { color: #14b8a6; }
+  .s10 .fn:hover    { border-color: #14b8a6; }
+  .s11 .section-num { color: #a78bfa; }
+  .s11 .fn:hover    { border-color: #a78bfa; }
+  .s12 .section-num { color: #fb923c; }
+  .s12 .fn:hover    { border-color: #fb923c; }
+
+  /* ── TAG COLORS ── */
+  .tag-pure  { background: #1a3a2a; color: #34d399; border: 1px solid #166534; }
+  .tag-acad  { background: #1a2a3a; color: #60a5fa; border: 1px solid #1e3a5f; }
+  .tag-ctx   { background: #2a1a3a; color: #c084fc; border: 1px solid #4a1d6e; }
+  .tag-entry { background: #3a2a0a; color: #fbbf24; border: 1px solid #6b4a0a; }
+  .tag-data  { background: #1a3a1a; color: #86efac; border: 1px solid #14532d; }
+
+  /* ── FLOW ARROWS ── */
+  .flow {
+    max-width: 1300px;
+    margin: 40px 0 32px;
+    background: #1e2330;
+    border: 1px solid #2d3448;
+    border-radius: 12px;
+    padding: 20px 24px;
+  }
+  .flow h2 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #475569;
+    margin-bottom: 16px;
+  }
+  .flow-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .flow-row:last-child { margin-bottom: 0; }
+  .flow-label {
+    font-size: 0.68rem;
+    color: #475569;
+    min-width: 110px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .flow-fn {
+    font-family: monospace;
+    font-size: 0.72rem;
+    padding: 4px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .flow-arrow {
+    color: #334155;
+    font-size: 1rem;
+  }
+  .flow-loop {
+    font-size: 0.65rem;
+    color: #475569;
+    font-style: italic;
+    padding: 2px 8px;
+    border: 1px dashed #334155;
+    border-radius: 20px;
+  }
+
+  /* ── CTX KEY MAP ── */
+  .ctx-grid {
+    max-width: 1300px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 40px;
+  }
+  .ctx-group {
+    background: #1e2330;
+    border: 1px solid #2d3448;
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .ctx-group-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: #475569;
+    margin-bottom: 8px;
+  }
+  .ctx-key {
+    font-family: monospace;
+    font-size: 0.72rem;
+    color: #94a3b8;
+    padding: 2px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #1a1f2e;
+    padding-bottom: 3px;
+    margin-bottom: 3px;
+  }
+  .ctx-key:last-child { border-bottom: none; margin-bottom: 0; }
+  .ctx-type {
+    font-size: 0.6rem;
+    color: #334155;
+  }
+
+  /* ── SECTION LABELS ── */
+  .section-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #334155;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin: 32px 0 12px;
+    max-width: 1300px;
+  }
+
+  /* ── LEGEND ── */
+  .legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+    max-width: 1300px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    color: #64748b;
+  }
+</style>
+</head>
+<body>
+
+<h1>Automatic Wall — Code Flow Reference</h1>
+<p class="subtitle">Automatic_wall_v01.lsp · AutoCAD 2025+ · command: c:WAND</p>
+
+<!-- LEGEND -->
+<div class="legend">
+  <div class="legend-item"><span class="tag tag-entry">entry</span> User command / orchestrator</div>
+  <div class="legend-item"><span class="tag tag-pure">pure</span> Pure logic, no AutoCAD calls</div>
+  <div class="legend-item"><span class="tag tag-acad">acad</span> AutoCAD API / side effects</div>
+  <div class="legend-item"><span class="tag tag-ctx">ctx</span> Context manipulation</div>
+  <div class="legend-item"><span class="tag tag-data">data</span> CSV / data access</div>
+</div>
+
+<!-- EXECUTION FLOW -->
+<div class="flow">
+  <h2>Execution flow — c:WAND</h2>
+
+  <div class="flow-row">
+    <span class="flow-label">Entry</span>
+    <span class="flow-fn" style="background:#3a2a0a;color:#fbbf24;border:1px solid #6b4a0a">c:WAND</span>
+  </div>
+
+  <div class="flow-row">
+    <span class="flow-label">Init</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#6366f1;border:1px solid #3730a3">wall-init</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#10b981;border:1px solid #065f46">wall-read-titleblock</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#f59e0b;border:1px solid #78350f">wall-process-all</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#fb923c;border:1px solid #7c2d12">wall-export-pdfs</span>
+  </div>
+
+  <div class="flow-row">
+    <span class="flow-label">Per wall row</span>
+    <span class="flow-loop">foreach CSV row</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#f59e0b;border:1px solid #78350f">wall-process-row</span>
+  </div>
+
+  <div class="flow-row">
+    <span class="flow-label">wall-process-row</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#3b82f6;border:1px solid #1d4ed8">wall-insert-blocks</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#ef4444;border:1px solid #991b1b">wall-materials</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#06b6d4;border:1px solid #0e7490">ctx-apply-dt-materials</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#14b8a6;border:1px solid #0f766e">wall-create-text</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">wall-create-layouts</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">drucklayout-create-layouts</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#06b6d4;border:1px solid #0e7490">ctx-apply-annotative-scale</span>
+  </div>
+
+  <div class="flow-row">
+    <span class="flow-label">wall-materials</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#ef4444;border:1px solid #991b1b">ctx-build-wall-data</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#ef4444;border:1px solid #991b1b">calc-wall-materials</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#f97316;border:1px solid #c2410c">piece-add-material-info</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#ec4899;border:1px solid #9d174d">split-piece-if-needed</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#ec4899;border:1px solid #9d174d">group-pieces</span>
+  </div>
+
+  <div class="flow-row">
+    <span class="flow-label">wall-create-layouts</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">create-layout</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">create-viewports</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">wall-create-text-viewport</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">wall-fill-titleblock</span>
+  </div>
+
+  <div class="flow-row">
+    <span class="flow-label">Per DL block</span>
+    <span class="flow-loop">foreach dlBlock</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">dl-create-text</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">dl-create-layout</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">dl-create-viewports</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">dl-create-text-viewport</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#a78bfa;border:1px solid #6d28d9">dl-fill-titleblock</span>
+  </div>
+
+  <div class="flow-row">
+    <span class="flow-label">PDF export</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#fb923c;border:1px solid #7c2d12">pdf-get-layouts</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#fb923c;border:1px solid #7c2d12">pdf-build-pdf-name</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#fb923c;border:1px solid #7c2d12">pdf-write-dsd</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#fb923c;border:1px solid #7c2d12">pdf-publish-dsd</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-fn" style="background:#1a1e2e;color:#fb923c;border:1px solid #7c2d12">pdf-cleanup-dsd</span>
+  </div>
+</div>
+
+<!-- CTX KEY MAP -->
+<div class="section-label">Context (ctx) — key reference</div>
+<div class="ctx-grid">
+  <div class="ctx-group">
+    <div class="ctx-group-title">AutoCAD objects</div>
+    <div class="ctx-key"><span>doc</span><span class="ctx-type">IAcadDocument</span></div>
+    <div class="ctx-key"><span>modelSpace</span><span class="ctx-type">IAcadModelSpace</span></div>
+  </div>
+  <div class="ctx-group">
+    <div class="ctx-group-title">Input files</div>
+    <div class="ctx-key"><span>dataFile</span><span class="ctx-type">file handle</span></div>
+    <div class="ctx-key"><span>titleBlockFile</span><span class="ctx-type">file handle</span></div>
+  </div>
+  <div class="ctx-group">
+    <div class="ctx-group-title">Counters / indices</div>
+    <div class="ctx-key"><span>wallIndex</span><span class="ctx-type">integer</span></div>
+    <div class="ctx-key"><span>designplotIndex</span><span class="ctx-type">integer</span></div>
+  </div>
+  <div class="ctx-group">
+    <div class="ctx-group-title">Insertion cursor</div>
+    <div class="ctx-key"><span>x</span><span class="ctx-type">real</span></div>
+    <div class="ctx-key"><span>y</span><span class="ctx-type">real</span></div>
+    <div class="ctx-key"><span>insertX</span><span class="ctx-type">real</span></div>
+    <div class="ctx-key"><span>insertY</span><span class="ctx-type">real</span></div>
+  </div>
+  <div class="ctx-group">
+    <div class="ctx-group-title">CSV: wall data</div>
+    <div class="ctx-key"><span>dataheaders</span><span class="ctx-type">list of strings</span></div>
+    <div class="ctx-key"><span>currentdataRow</span><span class="ctx-type">list of strings</span></div>
+  </div>
+  <div class="ctx-group">
+    <div class="ctx-group-title">CSV: title block</div>
+    <div class="ctx-key"><span>tbheaders</span><span class="ctx-type">list of strings</span></div>
+    <div class="ctx-key"><span>wallTBRows</span><span class="ctx-type">list of assoc lists</span></div>
+    <div class="ctx-key"><span>plotTBRows</span><span class="ctx-type">list of assoc lists</span></div>
+  </div>
+  <div class="ctx-group">
+    <div class="ctx-group-title">Calculated wall data</div>
+    <div class="ctx-key"><span>wallData</span><span class="ctx-type">assoc list</span></div>
+    <div class="ctx-key"><span>parts</span><span class="ctx-type">list of part assoc lists</span></div>
+    <div class="ctx-key"><span>partsGrouped</span><span class="ctx-type">list of part assoc lists</span></div>
+    <div class="ctx-key"><span>wallHeight</span><span class="ctx-type">real</span></div>
+    <div class="ctx-key"><span>wallMeta</span><span class="ctx-type">assoc list</span></div>
+  </div>
+  <div class="ctx-group">
+    <div class="ctx-group-title">Active block tracking</div>
+    <div class="ctx-key"><span>currentBlock</span><span class="ctx-type">VLA object</span></div>
+    <div class="ctx-key"><span>insertedBlocks</span><span class="ctx-type">list of VLA objects</span></div>
+    <div class="ctx-key"><span>dlBlocks</span><span class="ctx-type">list of VLA objects</span></div>
+    <div class="ctx-key"><span>currentDLBlock</span><span class="ctx-type">VLA object</span></div>
+  </div>
+  <div class="ctx-group">
+    <div class="ctx-group-title">Layout / viewport state</div>
+    <div class="ctx-key"><span>currentLayout</span><span class="ctx-type">VLA layout</span></div>
+    <div class="ctx-key"><span>currentVpScale</span><span class="ctx-type">string e.g. "1/20XP"</span></div>
+    <div class="ctx-key"><span>wallScale</span><span class="ctx-type">string e.g. "1/20XP"</span></div>
+    <div class="ctx-key"><span>titleScale</span><span class="ctx-type">string e.g. "1:20"</span></div>
+    <div class="ctx-key"><span>lastViewport</span><span class="ctx-type">VLA object</span></div>
+    <div class="ctx-key"><span>lastText</span><span class="ctx-type">VLA MText object</span></div>
+  </div>
+</div>
+
+<!-- SECTION CARDS -->
+<div class="section-label">Function reference by section</div>
+<div class="grid">
+
+  <!-- 1 INITIALIZATION -->
+  <div class="section s1">
+    <div class="section-header">
+      <div class="section-num">§ 1</div>
+      <div class="section-title">Initialization</div>
+      <div class="section-desc">Context creation, file loading, initial state</div>
+    </div>
+    <div class="section-body">
+      <div class="fn entry">
+        wall-init
+        <span class="tag tag-entry">entry</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 CONFIGURATION -->
+  <div class="section s2">
+    <div class="section-header">
+      <div class="section-num">§ 2</div>
+      <div class="section-title">Configuration</div>
+      <div class="section-desc">Static data: materialDB, block lists, viewport configs</div>
+    </div>
+    <div class="section-body">
+      <div class="sub-label">2.1 Global variables</div>
+      <div class="fn">fixedBlocks <span class="args">— list</span></div>
+      <div class="fn">lrBlocks <span class="args">— list</span></div>
+      <div class="fn">dtBlocks <span class="args">— list</span></div>
+      <div class="fn">materialDB <span class="args">— assoc DB</span></div>
+      <div class="fn">vpConfig <span class="args">— list</span></div>
+      <div class="fn">textVpConfig <span class="args">— list</span></div>
+      <div class="fn">designplotVpConfig <span class="args">— list</span></div>
+      <div class="fn">dp-text-VpConfig <span class="args">— list</span></div>
+      <div class="sub-label" style="margin-top:8px">2.2 Helpers</div>
+      <div class="fn">besp-offset <span class="args">(bespID)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 CONTEXT API -->
+  <div class="section s3">
+    <div class="section-header">
+      <div class="section-num">§ 3</div>
+      <div class="section-title">Context API</div>
+      <div class="section-desc">Low-level: ctx manipulation, AutoCAD primitives, block & viewport ops</div>
+    </div>
+    <div class="section-body">
+      <div class="sub-label">3.1 Context</div>
+      <div class="fn">update-ctx <span class="args">(ctx key val)</span>
+        <span class="tag tag-ctx">ctx</span>
+      </div>
+
+      <div class="sub-label" style="margin-top:8px">3.2 AutoCAD primitives</div>
+      <div class="fn">makePoint <span class="args">(x y z)</span></div>
+      <div class="fn">ctx-cmd <span class="args">(args)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">ctx-has-attribute <span class="args">(blk tag)</span></div>
+      <div class="fn">set-attr <span class="args">(blk tag val)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">setDyn <span class="args">(obj tag val)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+
+      <div class="sub-label" style="margin-top:8px">3.3 Block operations</div>
+      <div class="fn">ctx-insert-block <span class="args">(ctx name x y z)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">ctx-insert-and-configure <span class="args">(ctx name x y)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">ctx-apply-frames <span class="args">(blk ctx)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">ctx-format-frames-text <span class="args">(ctx)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">ctx-apply-dt-materials <span class="args">(ctx)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">ctx-add-inserted-block <span class="args">(ctx obj)</span>
+        <span class="tag tag-ctx">ctx</span>
+      </div>
+      <div class="fn">ctx-find-block <span class="args">(ctx name)</span></div>
+
+      <div class="sub-label" style="margin-top:8px">3.4 Viewport primitives</div>
+      <div class="fn">ctx-create-viewport <span class="args">(ctx lay target px py w h)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">ctx-create-viewport-entity <span class="args">(ctx lay px py w h)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">ctx-focus-viewport <span class="args">(ctx vp target)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">ctx-compute-viewport-scale <span class="args">(ctx target w h)</span></div>
+      <div class="fn">ctx-apply-viewport-scale <span class="args">(ctx vp)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">ctx-apply-annotative-scale <span class="args">(ctx)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 DATA ACCESS -->
+  <div class="section s4">
+    <div class="section-header">
+      <div class="section-num">§ 4</div>
+      <div class="section-title">Data Access</div>
+      <div class="section-desc">CSV reading and parsing</div>
+    </div>
+    <div class="section-body">
+      <div class="fn">split <span class="args">(str sep)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">parse-value <span class="args">(v)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">getCtxVal <span class="args">(ctx tag)</span>
+        <span class="tag tag-data">data</span>
+      </div>
+      <div class="fn">getCtxVal! <span class="args">(ctx tag)</span>
+        <span class="tag tag-data">data</span>
+      </div>
+      <div class="fn">getCtxValParsed <span class="args">(ctx tag)</span>
+        <span class="tag tag-data">data</span>
+      </div>
+      <div class="fn">wall-read-titleblock <span class="args">(ctx)</span>
+        <span class="tag tag-data">data</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 PIPELINE -->
+  <div class="section s5">
+    <div class="section-header">
+      <div class="section-num">§ 5</div>
+      <div class="section-title">Processing Pipeline</div>
+      <div class="section-desc">High-level orchestration — no business logic</div>
+    </div>
+    <div class="section-body">
+      <div class="fn entry">wall-process-all <span class="args">(ctx)</span>
+        <span class="tag tag-entry">orch</span>
+      </div>
+      <div class="fn">ctx-reset-wall <span class="args">(ctx)</span>
+        <span class="tag tag-ctx">ctx</span>
+      </div>
+      <div class="fn entry">wall-process-row <span class="args">(ctx)</span>
+        <span class="tag tag-entry">orch</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 DOMAIN LOGIC -->
+  <div class="section s6">
+    <div class="section-header">
+      <div class="section-num">§ 6</div>
+      <div class="section-title">Domain Logic</div>
+      <div class="section-desc">Pure business logic — zero AutoCAD calls</div>
+    </div>
+    <div class="section-body">
+      <div class="sub-label">6.1 Data construction</div>
+      <div class="fn">ctx-build-wall-data <span class="args">(ctx)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+
+      <div class="sub-label" style="margin-top:8px">6.2 Material computation</div>
+      <div class="fn">wall-materials <span class="args">(ctx)</span></div>
+      <div class="fn">calc-wall-materials <span class="args">(wall)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+
+      <div class="sub-label" style="margin-top:8px">6.3 Component calculations</div>
+      <div class="fn">calc-ladder-frame <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-top-frame <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-wisa-strips <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-base-plates <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-wood-slats <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-cladding-front <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-cladding-back <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-side-panel-left <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-side-panel-right <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-top-panel <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-baseboard-front <span class="tag tag-pure">pure</span></div>
+      <div class="fn">calc-baseboard-back <span class="tag tag-pure">pure</span></div>
+
+      <div class="sub-label" style="margin-top:8px">6.4 Helpers</div>
+      <div class="fn">w <span class="args">(wall key)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">make-part <span class="args">(name mat count dx dy)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">calc-number-of-frames <span class="args">(wall)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">calc-side-panel <span class="args">(wall side)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">calc-side-panel-dimensions <span class="args">(wall)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">calc-baseboard <span class="args">(wall side)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7 MATERIAL SYSTEM -->
+  <div class="section s7">
+    <div class="section-header">
+      <div class="section-num">§ 7</div>
+      <div class="section-title">Material System</div>
+      <div class="section-desc">materialDB lookup and enrichment</div>
+    </div>
+    <div class="section-body">
+      <div class="fn">mat-get <span class="args">(piece)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">material-lookup <span class="args">(matKey)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">piece-add-material-info <span class="args">(piece)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8 GEOMETRY -->
+  <div class="section s8">
+    <div class="section-header">
+      <div class="section-num">§ 8</div>
+      <div class="section-title">Geometry Processing</div>
+      <div class="section-desc">Piece splitting and grouping</div>
+    </div>
+    <div class="section-body">
+      <div class="fn">split-piece-if-needed <span class="args">(piece)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">piece-split-x <span class="args">(piece px maxX)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">piece-split-y <span class="args">(piece py maxY)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">piece-split-2d <span class="args">(piece mx my)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">piece-rotate <span class="args">(piece)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">piece-fits <span class="args">(px py mx my)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">choose-best-orientation <span class="args">(piece…)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">estimate-piece-count <span class="args">(px py mx my)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">int-ceil <span class="args">(a b)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">group-pieces <span class="args">(pieces)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9 DRAWING GENERATION -->
+  <div class="section s9">
+    <div class="section-header">
+      <div class="section-num">§ 9</div>
+      <div class="section-title">Drawing Generation</div>
+      <div class="section-desc">Data → AutoCAD geometry</div>
+    </div>
+    <div class="section-body">
+      <div class="sub-label">9.1 Block insertion</div>
+      <div class="fn">wall-insert-blocks <span class="tag tag-acad">acad</span></div>
+      <div class="fn">wall-insert-fixed-blocks <span class="tag tag-acad">acad</span></div>
+      <div class="fn">wall-insert-sideView <span class="tag tag-acad">acad</span></div>
+      <div class="fn">wall-insert-dependent-blocks <span class="tag tag-acad">acad</span></div>
+      <div class="fn">wall-insert-one-block <span class="tag tag-acad">acad</span></div>
+      <div class="fn">wall-start-insert <span class="tag tag-ctx">ctx</span></div>
+
+      <div class="sub-label" style="margin-top:8px">9.2 Block selection</div>
+      <div class="fn">wall-get-side-block <span class="args">(ctx)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">valid-mat <span class="args">(v)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">wall-get-dependent-blocks <span class="args">(ctx)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">wall-is-dl-block <span class="args">(name)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+
+      <div class="sub-label" style="margin-top:8px">9.3 Property application</div>
+      <div class="fn">ctx-apply-props <span class="args">(ctx obj)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">mapCsvValue <span class="args">(tag val)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10 TEXT GENERATION -->
+  <div class="section s10">
+    <div class="section-header">
+      <div class="section-num">§ 10</div>
+      <div class="section-title">Text Generation</div>
+      <div class="section-desc">MText annotations with materials list</div>
+    </div>
+    <div class="section-body">
+      <div class="fn">wall-create-text <span class="args">(ctx)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">ctx-insert-text <span class="args">(ctx pt text)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">text-build-full <span class="args">(ctx)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">text-build-header <span class="args">(ctx)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">text-build-materials <span class="args">(parts)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">text-build-description <span class="args">(parts)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">text-build-dimensions <span class="args">(wall)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">wall-get-dimensions <span class="args">(wall)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">ctx-extract-wall-meta <span class="args">(ctx)</span>
+        <span class="tag tag-ctx">ctx</span>
+      </div>
+
+      <div class="sub-label" style="margin-top:8px">10.1 Piece formatting</div>
+      <div class="fn">piece->text <span class="tag tag-pure">pure</span></div>
+      <div class="fn">piece-get-material-name <span class="tag tag-pure">pure</span></div>
+      <div class="fn">piece-format-dimensions <span class="tag tag-pure">pure</span></div>
+      <div class="fn">piece-format-extras <span class="tag tag-pure">pure</span></div>
+      <div class="fn">piece-join-with-separator <span class="tag tag-pure">pure</span></div>
+      <div class="fn">part-get <span class="args">(p key)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11 LAYOUT MANAGEMENT -->
+  <div class="section s11">
+    <div class="section-header">
+      <div class="section-num">§ 11</div>
+      <div class="section-title">Layout Management</div>
+      <div class="section-desc">Paper space, layouts, viewports, titleblocks</div>
+    </div>
+    <div class="section-body">
+      <div class="sub-label">11.1 WAND layouts</div>
+      <div class="fn">wall-create-layouts <span class="tag tag-acad">acad</span></div>
+      <div class="fn">create-layout <span class="tag tag-acad">acad</span></div>
+      <div class="fn">create-viewports <span class="tag tag-acad">acad</span></div>
+      <div class="fn">create-viewports-from-blocks <span class="tag tag-acad">acad</span></div>
+      <div class="fn">wall-create-text-viewport <span class="tag tag-acad">acad</span></div>
+      <div class="fn">ctx-create-text-viewport <span class="tag tag-acad">acad</span></div>
+      <div class="fn">ctx-focus-scale-text-viewport <span class="tag tag-acad">acad</span></div>
+      <div class="fn">wall-fill-titleblock <span class="tag tag-acad">acad</span></div>
+
+      <div class="sub-label" style="margin-top:8px">11.2 Layout utilities</div>
+      <div class="fn">findBlockInLayout <span class="args">(lay name)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">setBlockAttributes <span class="args">(blk list)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+
+      <div class="sub-label" style="margin-top:8px">11.3 Drucklayout (DL)</div>
+      <div class="fn">drucklayout-create-layouts <span class="tag tag-acad">acad</span></div>
+      <div class="fn">dl-create-text <span class="tag tag-acad">acad</span></div>
+      <div class="fn">designplot-text-build-full <span class="tag tag-pure">pure</span></div>
+      <div class="fn">dl-get-materials <span class="args">(parts)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">designplot-text-build-dimensions <span class="tag tag-pure">pure</span></div>
+      <div class="fn">dl-get-dimensions <span class="args">(wall)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">dl-create-layout <span class="tag tag-acad">acad</span></div>
+      <div class="fn">dl-create-viewports <span class="tag tag-acad">acad</span></div>
+      <div class="fn">dl-create-text-viewport <span class="tag tag-acad">acad</span></div>
+      <div class="fn">dl-fill-titleblock <span class="tag tag-acad">acad</span></div>
+      <div class="fn">ctx-add-dl-layout <span class="tag tag-ctx">ctx</span></div>
+    </div>
+  </div>
+
+  <!-- 12 PDF EXPORT -->
+  <div class="section s12">
+    <div class="section-header">
+      <div class="section-num">§ 12</div>
+      <div class="section-title">PDF Export</div>
+      <div class="section-desc">One PDF per layout via Publish + DSD file</div>
+    </div>
+    <div class="section-body">
+      <div class="sub-label">12.1 Orchestrator</div>
+      <div class="fn entry">wall-export-pdfs <span class="args">(ctx)</span>
+        <span class="tag tag-entry">orch</span>
+      </div>
+
+      <div class="sub-label" style="margin-top:8px">12.2 Layout collection</div>
+      <div class="fn">pdf-get-layouts <span class="args">(ctx)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">pdf-build-pdf-name <span class="args">(ctx layName)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">pdf-layout-index <span class="args">(layName prefix)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">pdf-safe-field <span class="args">(row field)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">pdf-sanitize-filename <span class="args">(name)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+      <div class="fn">pdf-reformat-date <span class="args">(datum)</span>
+        <span class="tag tag-pure">pure</span>
+      </div>
+
+      <div class="sub-label" style="margin-top:8px">12.3 DSD construction</div>
+      <div class="fn">pdf-build-dsd-path</div>
+      <div class="fn">pdf-build-output-path</div>
+      <div class="fn">pdf-write-dsd <span class="args">(layouts path)</span></div>
+
+      <div class="sub-label" style="margin-top:8px">12.4–5 Publish & cleanup</div>
+      <div class="fn">pdf-publish-dsd <span class="args">(dsdPath)</span>
+        <span class="tag tag-acad">acad</span>
+      </div>
+      <div class="fn">pdf-cleanup-dsd <span class="args">(dsdPath)</span></div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>
